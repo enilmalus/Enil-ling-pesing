@@ -85,6 +85,26 @@ C:\windows\win.ini   C:\inetpub\wwwroot\web.config
 C:\windows\system32\inetsrv\config\applicationHost.config
 ```
 
+**补充目标（读到即「下一步」的高价值文件）** `[本地 src-vuln-hunter upload-bypass §9]`：
+
+```text
+# Tomcat 管理口令 → 直接部署 war 拿 shell
+/usr/local/tomcat/conf/tomcat-users.xml   /opt/tomcat/conf/tomcat-users.xml
+# 容器/编排内网令牌
+/run/secrets/kubernetes.io/serviceaccount/token
+# 进程工作目录 → 定位 web 根与源码（比猜路径快）
+/proc/self/cwd/index.php   /proc/self/cwd/../   /proc/self/mountinfo
+# 全盘文件路径索引 → 找源码备份/配置文件位置（locate 数据库开启时才有）
+/var/lib/mlocate/mlocate.db
+# 历史与客户端凭据
+/root/.mysql_history   /root/.bash_history   /home/{user}/.my.cnf
+# 中间件/日志
+/var/log/auth.log   /var/log/nginx/access.log   /usr/local/lsws/conf/httpd_config.conf
+```
+
+- `/var/lib/mlocate/mlocate.db` 的价值：**一次读出全盘路径** → 直接找 `*.zip/*.bak/*.sql/*.old` 备份与配置，是「任意文件读 → 源码泄露 → 白盒」链的加速器（文件存在即可读，权限看服务账号）。
+- `tomcat-users.xml` 里若有 `manager-script`/`manager-gui` 角色，可直接部署 war；若只有明文口令，也是横向凭据。
+
 **指纹判读**：`root:x:0:0:` → /etc/passwd；`[boot loader]`/`[fonts]` → win.ini；`<?xml version="1.0"` + `<web-app` → web.xml；`connectionString=` → web.config `[本地 src-hunter]`。
 
 ### 4.3 RFI（需 `allow_url_include=On`）`[本地 src-hunter / Claude-BugHunter]`

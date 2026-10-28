@@ -7,8 +7,9 @@
 ```
 references/
 ├── README.md                      # 本文件
-├── playbooks/                     # 逐类漏洞 playbook（✅ 已建齐 31 个）
+├── playbooks/                     # 32 个可直接路由的 playbook（31 类漏洞 + arch-detect；_template 为写作模板不计）
 │   ├── _template.md               # 作者模板（非路由目标，写新 playbook 时参考）
+│   ├── arch-detect.md             # 架构识别与按栈定向（五层判栈特征 → 7 语言×9 类攻击面矩阵 → 按栈探测顺序；Phase 2 收尾必做判栈）
 │   ├── sqli.md                    # P0/P1 深挖
 │   ├── xss.md
 │   ├── ssrf.md
@@ -46,11 +47,18 @@ references/
 │   └── default-credentials-cn.md
 ├── templates/
 │   ├── report-template.md         # Phase 5 报告模板（md 骨架，含 WSTG 覆盖声明 + 提交前验证门）
-│   └── state-tracking.md           # 长任务状态外化模板（Phase 2 起落盘，每产生一个结论/一次阻塞即追加）
+│   ├── state-tracking.md          # 长任务状态外化模板（Phase 2 起落盘，每产生一个结论/一次阻塞即追加；§0 为并行分区）
+│   ├── state-global.md            # 并行模式·全局状态骨架（仅主进程写：单元清单/共享资源占用/配额/汇总/裁决）
+│   └── state-unit.md              # 并行模式·单元状态骨架（各单元自写：已测入口/候选/阻塞归因/配额/回执草稿）
 └── notes/                         # 实战方法论、研究蒸馏与自研绕过技巧（实战类均数据脱敏）
+    ├── signal-driven-playbook.md # 信号驱动打法（功能点→第一反应 / 现象→假设 / 卡住→转向 + 时间盒 + 链式扩大 14 条）
+    ├── false-positive-decision-trees.md # 误判判定决策树（签名缺失/接口名推测/服务端发外部请求/用户自定义字段/自动化命中 + 水洞清单 + 证据链六问）
+    ├── js-reverse-and-encrypted-traffic.md # JS 逆向与前端加密流量（值不值得逆的判据 / Burp 插件按卡点选 / 断点定位 / 算法判别 / sign 还原 / jsrpc 调原站函数）
+    ├── edusrc-cnvd-and-batch.md  # EDU SRC / CNVD 通用证书 / 同构系统批量作业（**§0 合规前置** + 行业结构打法 + CNVD 通用三要素与取证口径 + 速率纪律）
     ├── mftcc-vue-microfrontend.md # 微前端+微服务网关架构方法论（某保理平台两轮实战沉淀）
     ├── empirecms-cms.md          # 帝国 EmpireCMS 方法论（stock 源码白盒对照/cookie 伪造链/负向锚点/痕迹纪律）
     ├── multi-target-orchestration.md # 多子域/多站点并行编排（聚类→分治→交叉回归→矩阵报告）
+    ├── parallel-orchestration.md  # 多任务并行编排协议（并行度决策表 / 单元切分 / 派发 brief 六字段 / 回执契约 / 隔离矩阵 / 汇总规则 / 自检串行）
     ├── qiyuesuo-cms-storage.md   # 契约锁/电子签平台+官网CMS链+对象存储+DLP交付（三轮实战沉淀）
     ├── jeecg-boot.md             # JeecgBoot（含定制版）管理端越权方法论（/sys 读写分开普查、GET 探 405 判可达、任意表/列读取、上传功能越权、定时任务「能入库≠能执行」的源码核对法、审计日志二次挖掘）
     ├── self-check-methodology.md # 收尾自检方法论（报告初稿后必跑的 5 轮框架 + 六条核心教训 + 自检自身的纪律（含结论不得超出证据边界）+ 交付前全量复现验证（复测三态 reproduced/fixed/inconclusive））

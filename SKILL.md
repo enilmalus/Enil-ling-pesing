@@ -1,6 +1,6 @@
 ---
 name: enil-ling-pesing
-description: 渗透测试 / 安全研究 / 漏洞发现全流程 skill。覆盖 授权确认 → 被动侦察 → 主动枚举 → 漏洞探测 → 受限利用 → 报告 六阶段方法论；内置按漏洞类（SQLi/XSS/SSRF/IDOR/RCE 等）与资产类型的路由表、WAF/EDR 绕过决策、证据纪律与合规红线。当用户提到渗透测试、红队、SRC 挖洞、众测 / bug bounty、安全研究、漏洞复现 / 披露，或直接给出目标域名 / IP / API / APP 要求测试时使用。
+description: 渗透测试 / 安全研究 / 漏洞发现全流程 skill。覆盖 授权确认 → 被动侦察 → 主动枚举 → 漏洞探测 → 受限利用 → 报告 六阶段方法论；内置按漏洞类（SQLi/XSS/SSRF/IDOR/RCE 等）与资产类型的路由表、技术栈判读与按栈定向、加密流量/sign 逆向（jsrpc）、WAF/EDR 绕过决策、误判定性决策树、证据纪律与合规红线。当用户提到渗透测试、红队、SRC 挖洞、众测 / bug bounty、安全研究、漏洞复现 / 披露，或直接给出目标域名 / IP / API / APP 要求测试时使用。
 whenToUse: 用户提供（或即将提供）测试目标均为授权场景：内部渗透项目、SRC/众测平台、CTF、自建靶场或书面授权的第三方资产。
 user-invocable: true
 ---
@@ -9,7 +9,7 @@ user-invocable: true
 
 这是一个**带强制 checkpoint 的工作流**，不是参考手册。每个阶段有 MUST 输出，未通过不得进入下一阶段。详细 payload 库、逐类漏洞 playbook、报告模板放在 `references/` 下，**按需读取，不准凭记忆生成**。
 
-**状态外化**：多入口/多目标或跨会话续测时，从 Phase 2 建立资产矩阵起用 `references/templates/state-tracking.md` 落盘状态，**每产生一个结论或碰到一次阻塞就立即追加**（不要攒到阶段收尾）——不依赖对话记忆（依据见 `references/notes/llm-agent-pentest-research.md` §2）。
+**状态外化**：多入口/多目标或跨会话续测时，从 Phase 2 建立资产矩阵起用 `references/templates/state-tracking.md` 落盘状态，**每产生一个结论或碰到一次阻塞就立即追加**（不要攒到阶段收尾）——不依赖对话记忆（依据见 `references/notes/llm-agent-pentest-research.md` §2）。**多单元并行时按该模板 §0 分区**（主进程写 global、各单元写自己的 unit 文件），不要多人同写一个文件。
 
 ## 触发条件
 
@@ -78,6 +78,26 @@ user-invocable: true
 
 **速度纪律**：所有爆破/扫描控制速率；生产/共享环境只用低强度参数并提前告知用户。
 
+**判栈（Phase 2 收尾动作，非可选）**：矩阵里每个 Web 入口都要有一句「技术栈结论」——判不出来就写「未知栈」。判栈方法与「不同栈该优先打什么」见 `references/playbooks/arch-detect.md`（响应头 / Cookie / 后缀 / 错误页 / 前端框架五层特征 + 7 语言 × 9 类攻击面筛选矩阵）。**判错栈 = 整轮用错 payload**（拿 PHP 字典扫 .NET 站是最常见的浪费）。
+
+---
+
+## Phase 2.5 · 并行编排（可选，多任务/多目标时）
+
+**进入条件**：当前环境能派发子代理，且出现 ≥2 个可独立推进的单元。**只读枚举单元（判栈 / JS 静态分析 / 单次指纹）可在 Phase 2 期间先派**；机理单元（注入 / 上传 / 越权…）必须等资产矩阵成型后再派。单元不足 2 个就跳过本节，不要为并行而并行。
+
+**一句话**：只并行"互不共享可变状态"的部分；共享状态由主进程排队，汇总在单点完成。→ Read `references/notes/parallel-orchestration.md`（并行度决策表 / 单元切分 / 派发 brief 七字段 / 回执契约 / 隔离矩阵 / 汇总规则）。
+
+**硬规则（五条，越界即停）**：
+
+1. **先判能不能并行**：不同目标可并行；同目标的**认证爆破、喷洒、默认口令、竞态、时间盲注、写入型探针、prototype pollution 检测、长连接**一律串行且独占。判据按 `parallel-orchestration.md` §1 查表，不靠感觉。
+2. **配额与时间盒都按目标发，不按执行者发**：主进程是唯一分配者（并发 / rps / 认证次数 / 取数条数全组合并计算；单站 1 天的时间预算按单元切分，之和不得超预算）；子代理不得加码。
+3. **子代理只做 Phase 1–3**（+ 已授权的只读枚举）：不写最终报告、不改全局 state、不跨单元、不自行注册账号或占用端口/落地目录/浏览器；结论只能写四态 `命中（候选/已确认）` / `封锁（四条件齐全）` / `未探尽` / `未测（尚未开始）`，与 `state-tracking.md` §3 一致（不得用未探尽代替未测）。**Phase 4 的利用/横向/凭据收割不派给并行单元**，由主进程串行执行或单开串行单元。
+4. **回执固定字段、原始证据落盘**：回执只给结论、证据文件名与消耗配额；原始包留 `findings/<unit_id>/`。主进程独占 `state/global.md`、覆盖矩阵与最终报告；合并**只在阶段收尾做**（去重 / 冲突标 pending / 缺证据降级），不做逐条增量合并。
+5. **自检不并行**：Phase 5 的 5 轮自检在全量数据齐后由主进程串行执行；`verification` 必须由发现者本人换路径完成，主进程复核另记一份证据。
+
+**状态落盘**：并行模式按 `references/templates/state-tracking.md` §0 分区——`state/global.md`（主进程唯一写）+ `state/unit-<unit_id>.md`（各单元自写）+ `findings/<unit_id>/`（原始证据）；骨架直接复制 `references/templates/state-global.md` 与 `state-unit.md`。
+
 ---
 
 ## Phase 3 · 漏洞探测（Hunt）
@@ -89,6 +109,8 @@ user-invocable: true
 - 只有某条路线交出**实证**（可复现的行为差异，不是"看起来有戏"），才值得把精力集中过去。
 - 一条路线出结果（正向命中或判定封锁）后**回到组合**看下一条；途中有新事实催生新方向就补进组合。
 - **失败模式点名**：过早爱上一条优雅路线，因而错过真正的洞；把「入口遍历」当成「攻击面覆盖」。
+
+**路线可并行派发**：当路线之间不共享可变状态（不同目标 / 不同参数面 / 只读枚举）时，按 Phase 2.5 把路线切成单元并行推进；**爆破、竞态、时间盲注、写入型探针不并行**。公共前提（放行/白名单/前端密钥/凭据/审计接口）只验一次，再下发给各单元回归。
 
 **深度优先于覆盖度**：覆盖率是**下限与验收项，不是探索目标本身**。一旦发现高价值入口（可能通向 RCE / 提权 / 数据外泄 / 账号接管），优先把那条路**往深打穿**，再回头拉平覆盖度；不要为了数字好看而在多个资产上各做一遍浅测。
 
@@ -116,6 +138,8 @@ user-invocable: true
    - **证伪 ≠ 失败**：写清"此方向已验证不成立（含判据）"与命中同等有价值。
    - 与报告阶段的关系：本门拦的是**单条候选**（发现瞬间）；`self-check-methodology.md` 的 5 轮 × N 遍是**报告初稿后的全量复核**——两者不可互相替代。
 8. 过门后立即保存**证据三件套**（baseline 正常对照 + proof 触发包 + verification 独立二次触发）与截图 → 进 Phase 5 候选，格式见 `references/playbooks/_template.md` §6。
+
+**不知道下一步测什么时** → Read `references/notes/signal-driven-playbook.md`：三张表分别是「功能点 → 第一反应测什么」（看到页面就条件反射）、「现象 → 假设 → 立刻做什么」（信号驱动）、「卡住 → 转向」（含时间盒：单点 2 小时、单站 1 天）。它是本阶段第 1 步「铺路线」和查漏时的反射层，**不替代 playbook 的探测顺序与证据要求**。
 
 | 入口信号 | 路由 |
 |---|---|
@@ -152,13 +176,16 @@ user-invocable: true
 | 登录对接 AD/LDAP（域账号 OA）/ XML 查询报错 | `references/playbooks/ldap-xpath-injection.md` |
 | Node.js 后端 / JSON 深合并（`__proto__`/`constructor.prototype`） | `references/playbooks/prototype-pollution.md` |
 | LLM/AI agent / prompt 入口 / RAG | `references/playbooks/llm-prompt-injection.md` |
-| 非标 TCP 端口返回 banner / `ERROR_UNKNOWN_COMMAND` 类私有协议 | `references/notes/dotnet-client-re.md`（客户端逆向定位后门与序列化格式） |
-| Windows .NET 客户端 exe/dll（内网工具、随共享分发） | `references/notes/dotnet-client-re.md` |
+| 非标 TCP 端口返回 banner / `ERROR_UNKNOWN_COMMAND` 类私有协议，或拿到随共享分发的 Windows .NET 客户端 exe/dll | `references/notes/dotnet-client-re.md`（客户端逆向定位后门与序列化格式） |
 | Windows 主机执行受限（落地 exe 被 AppLocker 拦 / 防火墙按程序拦出站 / PowerShell 受限语言模式） | `references/notes/windows-hardened-execution.md` |
 | 目标目录/文件被周期性还原（放进去的暂存文件与已改脚本会自己变回原样） | `references/notes/windows-hardened-execution.md` §6 |
 | 源码里出现**手动 `session_id()`** / 自写会话生成函数（`makesession` 类）/ **硬编码 JWT·HMAC 密钥**，且手上已有任意文件读 | `references/notes/selfmade-session-and-token-forging.md` |
 | Windows + Apache/PHP（XAMPP 类）已拿到 webshell，要继续横向或提权 | `references/notes/windows-webapp-foothold-to-local-admin.md` |
 | Windows + **IIS/PHP + MySQL/MariaDB** 站点：注入点能往磁盘写文件（报错型 SQLi / `INTO OUTFILE` / `secure_file_priv`），或已落到 `IUSR` 这类低权账号要继续提权 | `references/notes/windows-iis-sqli-to-system.md` |
+| 请求带 `sign`/加密参数，**改包即失败**（签名错误 / 解密失败），或需要批量 fuzz 但每个包都要重算签名 | `references/notes/js-reverse-and-encrypted-traffic.md`（判「值不值得逆」→ 断点定位 → AES/DES/RSA/Hash/国密判别 → sign 还原 → jsrpc 调原站函数） |
+| 判不出技术栈 / 指纹混杂（CDN·反代在前）/ 想按栈决定先打什么 | `references/playbooks/arch-detect.md`（五层判栈特征 + 7 语言 × 9 类攻击面矩阵 + 按栈探测顺序 + 判栈误判） |
+| 目标属 EDU / CNVD 生态，或需要「一个缺陷按同构系统批量作业、按指纹统计案例数」 | `references/notes/edusrc-cnvd-and-batch.md`（行业结构打法、CNVD 通用三要素与取证口径、批量作业的流程与速率纪律；**§0 是合规前置，先读**） |
+| 手握一条候选但**拿不准算不算洞**（签名缺失 / 接口名像高危 / 服务端发了外部请求 / 字段里出现敏感信息 / 自动化报的命中） | `references/notes/false-positive-decision-trees.md`（五棵判定决策树 + 水洞清单 + 证据链六问） |
 
 **工具与自动化**：手工确认后可用 `sqlmap`、`nuclei`、`ffuf` 扩大覆盖面；任何自动工具输出仍需手工复核证据。
 
@@ -168,7 +195,7 @@ user-invocable: true
 
 **⚠️ 只沿「前端 JS → 端点」一条路径推，会系统性漏掉框架自带、前端零调用的管理面。** 确认框架后必须**叠加一条「按框架高危组件清单反向枚举」的路径**：定时任务 / 数据源管理 / 报表引擎 / Actuator / 文件上传 / 动态字典查询 / 代码生成器等，逐个探测。同时**读接口与写接口必须分别普查**（只扫读会漏掉严重级写接口）。
 
-**指纹命中国产组件时**（weaver/seeyon/tongda/landray/yongyou/kingdee/hikvision/dahua 等）→ Read `references/dictionaries/chinese-srcfingerprints.md`；弱口令/默认配置探测 → Read `references/dictionaries/default-credentials-cn.md`。
+**指纹命中国产组件时**（weaver/seeyon/tongda/landray/yongyou/kingdee/hikvision/dahua 等）→ 先 Read `references/dictionaries/00-index.md`（本目录的路由与速率纪律页），再按命中信号读 `references/dictionaries/chinese-srcfingerprints.md`；弱口令/默认配置探测 → Read `references/dictionaries/default-credentials-cn.md`（配额按目标计，多单元并行时不得各自加码）。
 
 **目标为微前端/微服务网关架构时**（single-spa/qiankun/SystemJS、`mftcc-*`、`/gateway/<服务名>/` 路由、token 走请求头）→ Read `references/notes/mftcc-vue-microfrontend.md`：配置文件情报提取、webpack chunk hash 还原法、API 端点批量鉴权探测、网关鉴权三层次模型（垂直越权判定）、验证码/密码重置链测试清单、前端加密请求构造。
 
@@ -202,6 +229,9 @@ user-invocable: true
 - shell 后实操（传文件/升级 shell/凭据爆破验证/快捕流量）→ `references/notes/field-ops-toolbox.md`（工具矩阵 + 速率纪律 + 授权门禁）
 - 立足点是**执行受限主机**（AppLocker 拦未签名 exe / 防火墙按程序拦出站 / 落地文件被周期性还原）→ `references/notes/windows-hardened-execution.md`（宿主内执行、DLL 劫持、代码签名证书重签高权脚本、周期还原下的作战纪律）
 - 立足点是 **Windows + IIS 低权账号**（`IUSR` / 应用池身份），要继续本机提权 → `references/notes/windows-iis-sqli-to-system.md`（Potato 家族的**环境归因三查**、服务注册表 ACL → ImagePath 劫持的「写键 / 启服务」分工、`sc` 返回码判读、换身份的 loopback WinRM 与用户名前缀坑）
+- 授权允许**横向 / 凭据收割**（已获域凭据或域内 shell）→ `references/notes/ad-post-compromise.md`：BloodHound 侦察、按密文位置收割、ACL 接管链、ADCS（ESC1/ESC7）、KrbRelay、域内隧道；**逐条对应 Phase 0 的"可横向 / 可提权"授权项**
+- 授权允许**执行代码**且目标是二进制服务（栈溢出 / ret2libc）→ `references/notes/binary-stack-overflow.md`：checksec→offset→利用链；exp 只跑一次并记录输出
+- 需要以客户端身份投递载荷或复用私有协议（.NET 客户端、序列化上送）→ `references/notes/dotnet-client-re.md` + `references/playbooks/rce-deserialization.md` §4.5
 
 ---
 
@@ -212,6 +242,8 @@ user-invocable: true
 **标准对齐**：需要按外部标准对表覆盖（WSTG 查漏）、使用标准话术（PTES / NIST 800-115）或 ATT&CK 战术归类时 → Read `references/notes/methodology-standards-map.md`。
 
 **提交前验证门**（每个 finding 过一遍，任何一问不过 → 退回补证据或降级为待验证）：
+
+**先定性、再验证据**：拿不准「这条到底算不算洞」时 → Read `references/notes/false-positive-decision-trees.md`（签名缺失 / 接口名推测 / 服务端发外部请求 / 用户自定义字段 / 自动化命中，五棵判定决策树 + 水洞清单）。**那边查「假」，`self-check-methodology.md` 查「漏」，两件事都要做。**
 
 1. 复现步骤能独立重建吗（不看过程的人拿着报告能复现）？
 2. 证据三件套齐吗——**baseline 正常对照** + proof 触发包 + verification 独立二次触发（HTTP 请求/响应原文、截图文件名）？取不到对照必须写明原因与替代判据，并**降级为「候选 / 待验证」放入附录·待验证项**（不进漏洞详情；客户要求列入正文时才以「信息」级呈现并标注证据缺口）。

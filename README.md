@@ -9,9 +9,15 @@ A full-workflow Agent Skill for penetration testing, security research, and vuln
 ## Features
 
 - **Staged checkpoint workflow**: each phase has a MUST output; you cannot advance to the next phase without passing it
-- **28 vulnerability playbooks**: SQLi / XSS / SSRF / IDOR / RCE / deserialization / XXE / SSTI / business logic / OAuth-JWT-SAML / GraphQL / race conditions / request smuggling / WAF bypass / API testing / unauthorized access / information disclosure / path traversal / CSRF-open redirect / CORS-Host header / NoSQL / LLM prompt injection / mobile-IoT / cloud / CSV-Excel formula injection / WebSocket (CSWSH) / prototype pollution / LDAP-XPath injection
+- **31 vulnerability playbooks**: SQLi / XSS / SSRF / IDOR / RCE / deserialization / XXE / SSTI / business logic / OAuth-JWT-SAML / GraphQL / race conditions / request smuggling / WAF bypass / API testing / unauthorized access / information disclosure / path traversal / CSRF-open redirect / CORS-Host header / NoSQL / LLM prompt injection / mobile-IoT / cloud / CSV-Excel formula injection / WebSocket (CSWSH) / prototype pollution / LDAP-XPath injection / mass assignment / encoding & charset boundary / pre-auth surface
 - **Anti-hallucination hard constraints**: payloads must come from references / tool output / verified online sources; never generate from memory; no conclusion without evidence
 - **China SRC dictionaries**: fingerprints for Seeyon / Tongda / Weaver / Yonyou / Kingdee / Landray and other OA, default credentials, high-frequency parameters
+- **Stack identification & per-stack routing**: five-layer fingerprinting (headers / cookies / suffixes / error pages / frontend) → a 7-language × 9-class attack-surface matrix. Wrong stack = the whole round uses the wrong payloads
+- **Signal-driven reflex tables**: feature → first test, observation → hypothesis → immediate check, stuck → pivot (with a 2h-per-point / 1-day-per-site timebox) and 14 small-bug → bigger-bug chains
+- **False-positive decision trees**: signature/CSRF missing, interface-name guessing, server-side fetch ≠ SSRF, user-defined fields, automation hits — plus a "water-hole" demotion list, so low-value findings never reach the report
+- **JS reverse engineering & encrypted traffic**: deciding whether reversing is worth it, Burp plugin choice by blocker, breakpoint locating, AES/DES/RSA/Hash/SM algorithm identification, `sign` reconstruction, jsrpc calling the site's own crypto function
+- **EDU SRC / CNVD**: industry playbook, what makes a flaw "generic", the evidence standard for case counts, and a batch workflow that opens with a compliance gate
+- **Parallel orchestration**: when ≥2 units can progress independently, subagents run in parallel under one quota / state-partition / isolation protocol; the main process merges receipts, resolves conflicts and owns the final report — brute force, races, time-blind and write probes stay serial
 
 ## Installation
 
@@ -36,7 +42,7 @@ Triggers when any of the following matches:
 ```
 ├── SKILL.md               # Main workflow: phases + routing table + hard constraints
 └── references/
-    ├── playbooks/         # 28 vulnerability playbooks
+    ├── playbooks/         # 31 vulnerability playbooks + arch-detect (stack routing)
     ├── notes/             # Field methodology notes (AD, privesc, China CMS/authz, incident traceback, .NET client RE, toolbox, binary pwn)
     ├── dictionaries/      # China fingerprints / default credentials / parameters
     └── templates/         # Report / state-tracking templates
