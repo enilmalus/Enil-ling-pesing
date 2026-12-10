@@ -76,6 +76,7 @@ references/
     ├── selfmade-session-and-token-forging.md # 应用自造会话/令牌 → 无密码身份伪造（源码判据 / 会话 ID 枚举与会话文件读写 / JWT 自签与 HMAC key 编码陷阱 / 凭据猎取顺序）[HTB-Breadcrumbs 沉淀]
     ├── windows-webapp-foothold-to-local-admin.md # Windows+Apache/PHP 从 webshell 到本机管理员（先凭据后提权 / 本地监听与伪装服务识别 / 服务劫持的最后一公里 / UWP 数据定位 / SQLite WAL 三件套 / 杀软拦 payload 的对照定位与混淆绕过 / 判读纪律）[HTB-Breadcrumbs 沉淀]
     ├── windows-iis-sqli-to-system.md # Windows+IIS/PHP+MariaDB：SQLi 写文件落 webshell 与服务注册表 ACL→ImagePath 劫持提权（LOAD_FILE 读能力校准 / MariaDB 与 MySQL 的 secure_file_priv 语义相反 / IFNULL 十六进制替身 / 「页面报错≠动作失败」判读 / Potato 家族环境归因三查 / 服务上下文只跑 cmd 内建的对照判据 / loopback WinRM 用户名前缀坑）[HTB-Control 沉淀]
+    ├── non-main-bundle-asset-discovery.md # 非主 bundle 资产发现（子应用 `/acms` `/manage`、第三方组件 `/ueditor`、后台 URL 表 `base/url.js`、内容/DOM/API JSON 里的资源 URL 二次挖掘；目录 404 ≠ 不存在、目录 200 后台首页也要抓 `url.js`；先找地图再打点）
     └── ueditor-components.md      # UEditor 富文本组件面（**免登录接口四连**：config 配置泄露 / listfile·listimage 目录枚举→内部文档泄露 / catchimage SSRF 盲打端口+内容落盘读取 / upload* 未授权上传；版本识别法、**本次未找到 RCE 路径**的源码级结论与扩展名白名单实测、经 WAF 公网亦可达）
 ```
 

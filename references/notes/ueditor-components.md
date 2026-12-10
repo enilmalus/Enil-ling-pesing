@@ -2,6 +2,7 @@
 
 > 沉淀自 2026-10 某上市公司官网实战（自研 CMS + UEditor 1.4.3）。UEditor 是国内老牌富文本编辑器，在 WooYun 文件上传案例中占 **12%**（见 `../dictionaries/chinese-srcfingerprints.md` §2.2），常被直接放在 Web 根目录下（`/ueditor/`，也见过 `/ue/`）且**不做任何鉴权**。它的价值不在"能 getshell"（**本次实测的 PHP 版未找到 RCE 路径**，源码级结论见 §5），而在**一整套免登录接口**：配置泄露、目录枚举、SSRF、文件上传。
 > 配套阅读：编码/解析差异类绕过见 `../playbooks/encoding-charset-boundary.md`；SSRF 通用手法见 `../playbooks/ssrf.md`；上传扩展名绕过见 `../playbooks/file-upload.md`。
+> JSP 版（2026-12 某中药材门户）的实测补充见 **§4.1**：catchimage 回环绕过与端口差分、uploadfile 匿名上传、XML 存储型 XSS。
 
 ---
 
@@ -12,6 +13,7 @@
 | 信号 | 说明 |
 |---|---|
 | 目录枚举出现 `/ueditor/`（标准命名）或 **`/ue/`**（本次实测的非标准命名） | 根目录或子目录；**目录名可自定义，不要只按 `/ueditor/` 找** |
+| 任何已抓产物（页面/DOM/API JSON/备份/日志）出现 `/ueditor/upload/`、`/plugin/ueditor/`、`/ue/` 图片路径 | 组件可能仍在；目录 404 也要试 `?action=config`（JSP `/jsp/controller.jsp`，.NET `/net/controller.ashx`，PHP `/php/controller.php`） |
 | `?action=config` 返回 JSON 且含 `imageActionName`/`imageAllowFiles` | **UEditor 后端活着** |
 | 页面 JS 里出现 `UEDITOR_HOME_URL` / `ueditor.all.js` / `UE.version` | 前端在用 |
 | `config.json` 里含 `imagePathFormat`/`catcherLocalDomain` | 确认后端配置 |
@@ -133,6 +135,15 @@ curl "...?action=catchimage&source%5B%5D=http%3A%2F%2F127.0.0.1%2F%3Fx%3Da.gif"
 # 2. 下载落盘文件 = 服务器抓到的内网响应原文
 curl "https://target/upload/image/.../xxx.gif"
 ```
+
+### 4.1 JSP 版实测补充（2026-12，某中药材门户）
+
+- 控制器 `/ueditor/jsp/controller.jsp?action=config` 匿名可读；`catcherActionName=catchimage`、`catcherFieldName=source`、`catcherLocalDomain=["127.0.0.1","localhost","img.baidu.com"]`。
+- 回环绕过：黑名单只做字符串匹配——`127.1`、`0.0.0.0`、`[::1]`、十进制 `2130706433`、`127.0.0.1.nip.io` 均可探端口；`127.0.0.1`/`localhost` 直接返回「被阻止的远程主机」。
+- 端口差分：`远程连接出错` = 端口开；`抓取远程图片失败` = 端口关（先用 1/9 等必关端口校准）。
+- 外网抓取落盘：`source[]=<图片URL>` → 回包 `SUCCESS` + 落盘 URL；下载落盘文件与源图 MD5 一致，证明服务器确实抓取并存储。
+- `uploadfile` 匿名：脚本后缀 `.jsp` 被拒（`.jspx` 据外部报告同样被拒，未单独复测），但 `.xml` 在配置白名单内（现有落盘 XML 可读）；XHTML 命名空间的 XML 以 `application/xml` 返回时，Chromium 1255 实测仍执行脚本（存储型 XSS）；`listfile`/`listimage` 匿名；本目标部署下公开路径需双 `/ueditor` 前缀（回包 `/ueditor/jsp/...` → 实际 `/ueditor/ueditor/jsp/...`），换部署以实际 context 为准。
+- 定级：catchimage SSRF/端口探测中危；uploadfile 匿名上传 + XML 存储型 XSS 中危；`.jsp` 被拒，UEditor 上传本次无 RCE。
 
 ---
 

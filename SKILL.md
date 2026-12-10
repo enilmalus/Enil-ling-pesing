@@ -80,6 +80,8 @@ user-invocable: true
 
 **判栈（Phase 2 收尾动作，非可选）**：矩阵里每个 Web 入口都要有一句「技术栈结论」——判不出来就写「未知栈」。判栈方法与「不同栈该优先打什么」见 `references/playbooks/arch-detect.md`（响应头 / Cookie / 后缀 / 错误页 / 前端框架五层特征 + 7 语言 × 9 类攻击面筛选矩阵）。**判错栈 = 整轮用错 payload**（拿 PHP 字典扫 .NET 站是最常见的浪费）。
 
+**非主 bundle 资产发现（Phase 2 收尾动作，非可选）**：主 bundle 之外还要单列**子应用**（`/acms` `/manage` `/admin` `/prod-api` `/dev-api`）、**第三方组件**（`/ueditor` `/ue` `/kindeditor` `/fckeditor` `/ewebeditor` `/tinymce` `/ckeditor`）、**后台 URL 表**（`base/url.js` `*Manager.html` `js/system/*.js`）。目录 404 不等于子应用不存在；**目录/路径 200 且标题像后台时，先抓页面的 `<script src>` 与 `base/url.js`**；组件路径可能只出现在文章正文/DOM/API JSON 里。先拿地图再打点（无头 + 空 body），方法与实战案例见 `references/notes/non-main-bundle-asset-discovery.md`。
+
 ---
 
 ## Phase 2.5 · 并行编排（可选，多任务/多目标时）
@@ -167,7 +169,8 @@ user-invocable: true
 | 目标为云资产（S3/存储桶/K8s） | `references/playbooks/cloud.md` |
 | 未授权服务（Redis/Mongo/ES/Actuator/Swagger/默认端口） | `references/playbooks/unauth-access.md` |
 | `.git`/`.env`/备份文件/phpinfo/JS 密钥泄露 | `references/playbooks/info-disclosure.md` |
-| 站点用 **UEditor 富文本**（`/ueditor/` `/ue/` 目录、`?action=config` 返回 JSON、JS 里有 `UE.version`） | `references/notes/ueditor-components.md`（**免登录接口四连**：config 配置泄露 / listfile·listimage 目录枚举→内部文档泄露 / catchimage SSRF / upload* 未授权上传；含**本次未找到 RCE 路径**的源码级实测结论与扩展名白名单） |
+| 站点用 **UEditor 富文本**（`/ueditor/` `/ue/` 目录、`?action=config` 返回 JSON、JS 里有 `UE.version`） | `references/notes/ueditor-components.md`（**免登录接口四连**：config 配置泄露 / listfile·listimage 目录枚举→内部文档泄露 / catchimage SSRF / upload* 未授权上传；PHP 版未找到 RCE 路径的源码级结论与扩展名白名单；JSP 版实测见 §4.1） |
+| 页面/JS/API JSON/DOM 出现子应用（`/acms` `/manage` `/admin` `/prod-api`）、第三方组件（`/ueditor` `/ue` `/kindeditor`）、或后台 `url.js`/`*Manager.html` | `references/notes/non-main-bundle-asset-discovery.md`（先找地图再打点：子应用入口 / 组件 config / 命名空间矩阵 / 内容 URL 二次挖掘） |
 | 字面特殊字符被转义/被拦，**换 HTML 实体形式就生效** | `references/playbooks/encoding-charset-boundary.md` §4.4（转义/解码顺序颠倒；注入类负向结论必须覆盖实体形式） |
 | 文件路径入参 / `../` / 静态资源读取 | `references/playbooks/path-traversal.md` |
 | 跨站请求（令牌缺失）/ 重定向参数 | `references/playbooks/csrf-open-redirect.md` |
@@ -191,7 +194,7 @@ user-invocable: true
 
 **Phase 3 收尾查漏**：对高价值入口按 `references/notes/methodology-standards-map.md` §2 的 WSTG 12 类对照表过一遍，标记已触达 / 未触达 / 不适用（N/A 需写理由，进报告覆盖声明）。
 
-**易漏面自查**（对照后逐项标「已测 / 不适用（理由）/ 未测」，**结论记入 `state-tracking.md` §3 并同步进报告覆盖声明**）：输入解析与编码/字符集边界（`references/playbooks/encoding-charset-boundary.md`）、批量赋值/过度绑定（`references/playbooks/mass-assignment.md`；REST/GraphQL 场景另见 `api-testing.md` §4.2、`graphql.md`）、**认证前可达面**（`references/playbooks/pre-auth-surface.md`）、类型混淆（scalar vs array，示例见 `api-testing.md` §4.2 Mass Assignment 节内）、(反)序列化、文件上传、错误处理泄露、缓存（投毒/竞态）、竞态条件、框架自带管理面（`references/notes/self-check-methodology.md` §3.1）。
+**易漏面自查**（对照后逐项标「已测 / 不适用（理由）/ 未测」，**结论记入 `state-tracking.md` §3 并同步进报告覆盖声明**）：输入解析与编码/字符集边界（`references/playbooks/encoding-charset-boundary.md`）、批量赋值/过度绑定（`references/playbooks/mass-assignment.md`；REST/GraphQL 场景另见 `api-testing.md` §4.2、`graphql.md`）、**认证前可达面**（`references/playbooks/pre-auth-surface.md`）、类型混淆（scalar vs array，示例见 `api-testing.md` §4.2 Mass Assignment 节内）、(反)序列化、文件上传、错误处理泄露、缓存（投毒/竞态）、竞态条件、框架自带管理面（`references/notes/self-check-methodology.md` §3.1）、**非主 bundle 资产（子应用/第三方组件/后台 URL 表，见 `references/notes/non-main-bundle-asset-discovery.md`）**。
 
 **⚠️ 只沿「前端 JS → 端点」一条路径推，会系统性漏掉框架自带、前端零调用的管理面。** 确认框架后必须**叠加一条「按框架高危组件清单反向枚举」的路径**：定时任务 / 数据源管理 / 报表引擎 / Actuator / 文件上传 / 动态字典查询 / 代码生成器等，逐个探测。同时**读接口与写接口必须分别普查**（只扫读会漏掉严重级写接口）。
 
